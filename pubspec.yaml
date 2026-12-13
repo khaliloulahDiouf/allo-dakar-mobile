@@ -1,0 +1,22 @@
+name: allo_dakar
+description: Application mobile Allo Dakar connectée au backend Spring Boot.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.4.0
+  http_parser: ^4.1.0
+  flutter_appauth: ^12.1.0
+  flutter_secure_storage: ^9.2.4
+  file_picker: ">=10.3.0 <11.0.0"
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true
