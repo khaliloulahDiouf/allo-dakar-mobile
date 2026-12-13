@@ -49,6 +49,31 @@ class AuthService {
     return true;
   }
 
+  /// Changement de mot de passe : Keycloak redemande d'abord l'identité (prompt=login) puis
+  /// affiche son écran « Mettre à jour le mot de passe » (action applicative kc_action).
+  /// Renvoie false si l'utilisateur ferme la page sans aller au bout.
+  static Future<bool> changePassword() async {
+    final result = await _auth.authorizeAndExchangeCode(
+      AuthorizationTokenRequest(
+        AppConfig.clientId,
+        AppConfig.redirectUri,
+        serviceConfiguration: _serviceConfig,
+        scopes: _scopes,
+        promptValues: const ['login'],
+        additionalParameters: const {
+          'kc_action': 'UPDATE_PASSWORD',
+          'kc_locale': 'fr',
+          'ui_locales': 'fr',
+        },
+        allowInsecureConnections: true, // développement local uniquement
+      ),
+    );
+    final token = result.accessToken;
+    if (token == null) return false;
+    await _save(token, result.refreshToken, result.idToken);
+    return true;
+  }
+
   static Future<void> _save(String access, String? refresh, [String? idToken]) async {
     refreshRejected = false;
     await _store.write(key: _kAccess, value: access);

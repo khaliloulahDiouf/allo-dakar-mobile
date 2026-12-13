@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../widgets/ui.dart';
+import 'login_page.dart';
 import 'profile_page.dart';
 
 /// Version affichée dans « À propos » ; à garder alignée sur `version:` de pubspec.yaml.
@@ -22,6 +24,38 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) setState(() {
         _profile = ApiService.profile();
       });
+  }
+
+  Future<void> _changePassword() async {
+    try {
+      final done = await AuthService.changePassword();
+      if (mounted && done) showInfo(context, 'Si vous avez validé le nouveau mot de passe, il est enregistré.');
+    } catch (e) {
+      // Fenêtre fermée par l'utilisateur : rien à signaler.
+      final msg = '$e'.toLowerCase();
+      if (mounted && !msg.contains('cancel') && !msg.contains('user_cancel')) {
+        showError(context, 'Impossible de changer le mot de passe pour le moment.');
+      }
+    }
+  }
+
+  Future<void> _deactivate() async {
+    final ok = await confirm(
+        context,
+        'Désactiver votre compte ? Vous serez déconnecté et ne pourrez plus vous connecter. '
+        'Le service client peut le réactiver sur demande.');
+    if (!ok) return;
+    try {
+      await ApiService.deactivateAccount();
+      await AuthService.signOut();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+          (_) => false);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   Widget _section(String title) => Padding(
@@ -73,6 +107,19 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: const Text('Modifier mes informations'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _editProfile,
+              ),
+              _section('Sécurité'),
+              ListTile(
+                leading: const Icon(Icons.lock_outline, color: brandColor),
+                title: const Text('Changer mon mot de passe'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _changePassword,
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_off_outlined, color: Colors.red),
+                title: const Text('Désactiver mon compte',
+                    style: TextStyle(color: Colors.red)),
+                onTap: _deactivate,
               ),
               _section('Application'),
               ListTile(

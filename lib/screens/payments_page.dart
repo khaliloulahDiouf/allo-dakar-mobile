@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
 
 /// Moyens de paiement acceptés par l'API (enum PaymentMethod).
 const paymentMethods = {
-  'MOBILE_MONEY': 'Mobile Money (Wave, Orange Money…)',
+  'WAVE': 'Wave',
+  'ORANGE_MONEY': 'Orange Money',
+  'MOBILE_MONEY': 'Mobile Money',
   'CARD': 'Carte bancaire',
   'CASH': 'Espèces',
   'BANK_TRANSFER': 'Virement bancaire',
@@ -19,16 +22,50 @@ class PaymentsPage extends StatefulWidget {
   State<PaymentsPage> createState() => _PaymentsPageState();
 }
 
-class _PaymentsPageState extends State<PaymentsPage> {
+class _PaymentsPageState extends State<PaymentsPage> with WidgetsBindingObserver {
   String? _method;
   bool _busy = false;
   Map<String, dynamic>? _payment;
+  Future<List<String>>? _methods;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.bookingId != null) _methods = ApiService.paymentMethodCodes();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Au retour de Wave / Orange Money (l'utilisateur revient dans l'application), on relit le statut.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final p = _payment;
+    if (state == AppLifecycleState.resumed && p != null && !_busy) {
+      final status = '${p['status']}';
+      if (status == 'PENDING' || status == 'PROCESSING') _refreshStatus();
+    }
+  }
+
+  Future<void> _openCheckout(String url) async {
+    final uri = Uri.tryParse(url);
+    final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      showError(context, "Impossible d'ouvrir la page de paiement. Réessayez.");
+    }
+  }
 
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
       final p = await ApiService.pay(widget.bookingId!, _method!);
       if (mounted) setState(() => _payment = p);
+      final url = p['checkoutUrl'];
+      if (url != null && '$url'.isNotEmpty) await _openCheckout('$url');
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -61,28 +98,57 @@ class _PaymentsPageState extends State<PaymentsPage> {
         ),
       );
 
-  Widget _chooseMethod() => ListView(padding: const EdgeInsets.all(18), children: [
-        if (widget.amount != null)
-          Text('Montant à payer : ${money(widget.amount)}',
-              style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        const Text('Choisissez un moyen de paiement :'),
-        for (final e in paymentMethods.entries)
-          ListTile(
-            leading: Icon(_method == e.key
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked),
-            title: Text(e.value),
-            onTap: () => setState(() => _method = e.key),
-          ),
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _busy || _method == null ? null : _pay,
-          child: Text(_busy ? 'Traitement...' : 'Payer'),
-        ),
-        const SizedBox(height: 12),
-        const Text('La réservation est confirmée seulement après succès du paiement.'),
-      ]);
+  Widget _chooseMethod() => FutureBuilder<List<String>>(
+        future: _methods,
+        builder: (context, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return Center(
+                child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(errText(s.error!), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                    onPressed: () => setState(() {
+                          _methods = ApiService.paymentMethodCodes();
+                        }),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Réessayer')),
+              ]),
+            ));
+          }
+          final methods = s.data ?? const <String>[];
+          if (methods.isEmpty) {
+            return emptyState(Icons.payments_outlined,
+                'Le paiement en ligne n\'est pas encore disponible. Revenez plus tard.');
+          }
+          return ListView(padding: const EdgeInsets.all(18), children: [
+            if (widget.amount != null)
+              Text('Montant à payer : ${money(widget.amount)}',
+                  style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            const Text('Choisissez un moyen de paiement :'),
+            for (final code in methods)
+              ListTile(
+                leading: Icon(_method == code
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked),
+                title: Text(paymentMethods[code] ?? code),
+                onTap: () => setState(() => _method = code),
+              ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _busy || _method == null ? null : _pay,
+              child: Text(_busy ? 'Traitement...' : 'Payer'),
+            ),
+            const SizedBox(height: 12),
+            const Text('La réservation est confirmée seulement après succès du paiement.'),
+          ]);
+        },
+      );
 
   Widget _result() {
     final p = _payment!;
@@ -103,6 +169,11 @@ class _PaymentsPageState extends State<PaymentsPage> {
       if (p['failureReason'] != null)
         Text('${p['failureReason']}', textAlign: TextAlign.center),
       const SizedBox(height: 20),
+      if (pending && p['checkoutUrl'] != null)
+        FilledButton.icon(
+            onPressed: () => _openCheckout('${p['checkoutUrl']}'),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Ouvrir la page de paiement')),
       if (pending)
         OutlinedButton(
             onPressed: _busy ? null : _refreshStatus,

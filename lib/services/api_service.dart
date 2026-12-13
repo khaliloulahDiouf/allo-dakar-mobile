@@ -187,6 +187,9 @@ class ApiService {
           String bookingId, String method) async =>
       _map(await request('POST', '/payments',
           body: {'bookingId': bookingId, 'paymentMethod': method}));
+  /// Moyens de paiement réellement proposés par le serveur (Wave, Orange Money… selon sa configuration).
+  static Future<List<String>> paymentMethodCodes() async =>
+      [for (final m in _list(await request('GET', '/payments/methods'))) '$m'];
   static Future<List<dynamic>> myPayments() async =>
       _list(await request('GET', '/payments/me', query: _bigPage));
   static Future<Map<String, dynamic>> payment(String id) async =>
@@ -340,6 +343,11 @@ class ApiService {
     } catch (_) {
       throw ApiException(0, 'Envoi impossible. Vérifiez votre connexion et réessayez.');
     }
+  }
+
+  /// Désactive mon compte (refusé tant que des réservations ou trajets sont en cours).
+  static Future<void> deactivateAccount() async {
+    await request('POST', '/users/me/deactivate');
   }
 
   static Future<Map<String, dynamic>> removePhoto() async =>
