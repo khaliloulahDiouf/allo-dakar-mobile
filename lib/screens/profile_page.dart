@@ -54,7 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
     );
     final file = result?.files.single;
-    if (file == null) return;
+    if (file == null || !mounted) return;
     if (file.path == null) {
       showError(context, 'Impossible de lire cette image.');
       return;

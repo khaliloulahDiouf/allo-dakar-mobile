@@ -30,9 +30,10 @@ class _AccountTabState extends State<AccountTab> {
   Future<void> _editProfile() async {
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => const ProfilePage()));
-    if (mounted) setState(() {
-        _profile = ApiService.profile();
-      });
+    if (!mounted) return;
+    setState(() {
+      _profile = ApiService.profile();
+    });
   }
 
   Widget _tile(IconData icon, String title, Widget page) => ListTile(

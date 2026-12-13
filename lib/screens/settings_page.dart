@@ -21,9 +21,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _editProfile() async {
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => const ProfilePage()));
-    if (mounted) setState(() {
-        _profile = ApiService.profile();
-      });
+    if (!mounted) return;
+    setState(() {
+      _profile = ApiService.profile();
+    });
   }
 
   Future<void> _changePassword() async {
