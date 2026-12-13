@@ -40,7 +40,7 @@ class AuthService {
         scopes: _scopes,
         promptValues: const ['login'],
         additionalParameters: const {'kc_locale': 'fr', 'ui_locales': 'fr'},
-        allowInsecureConnections: true, // développement local uniquement
+        allowInsecureConnections: AppConfig.allowInsecure, // développement local uniquement
       ),
     );
     final token = result.accessToken;
@@ -66,7 +66,7 @@ class AuthService {
           'kc_locale': 'fr',
           'ui_locales': 'fr',
         },
-        allowInsecureConnections: true, // développement local uniquement
+        allowInsecureConnections: AppConfig.allowInsecure, // développement local uniquement
       ),
     );
     final token = result.accessToken;
@@ -111,7 +111,7 @@ class AuthService {
         serviceConfiguration: _serviceConfig,
         refreshToken: refreshToken,
         scopes: _scopes,
-        allowInsecureConnections: true,
+        allowInsecureConnections: AppConfig.allowInsecure,
       ));
       final token = r.accessToken;
       if (token == null) return null;
@@ -143,7 +143,7 @@ class AuthService {
         idTokenHint: idToken,
         postLogoutRedirectUrl: AppConfig.redirectUri,
         serviceConfiguration: _serviceConfig,
-        allowInsecureConnections: true, // développement local uniquement
+        allowInsecureConnections: AppConfig.allowInsecure, // développement local uniquement
       ));
     } catch (_) {
       // Keycloak injoignable ou fenêtre fermée : on déconnecte quand même localement.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/ui.dart';
@@ -18,6 +19,19 @@ class _TripPageState extends State<TripPage> {
   late final Future<Map<String, dynamic>> _trip = ApiService.trip(widget.id);
   int _seats = 1;
   bool _busy = false;
+
+  /// Ouvre l'adresse dans l'application de cartes du téléphone (Google Maps, Waze…).
+  Future<void> _openMap(Map<String, dynamic> t) async {
+    String clean(dynamic v) => v == null ? '' : '$v'.trim();
+    final place = [
+      clean(t['meetingPoint']).isNotEmpty ? clean(t['meetingPoint']) : clean(t['departureAddress']),
+      clean(t['departureCity']),
+      'Sénégal',
+    ].where((e) => e.isNotEmpty).join(', ');
+    final uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': place});
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) showError(context, "Impossible d'ouvrir la carte.");
+  }
 
   Future<void> _book() async {
     if (!await AuthService.signedIn) {
@@ -137,6 +151,14 @@ class _TripPageState extends State<TripPage> {
                     infoRow(Icons.flag_circle, 'Point de rencontre', t['meetingPoint']),
                     infoRow(Icons.event_seat, 'Places',
                         '$available disponible(s) sur ${val(t['totalSeats'])}'),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => _openMap(t),
+                        icon: const Icon(Icons.map_outlined),
+                        label: const Text('Voir le lieu de départ sur la carte'),
+                      ),
+                    ),
                   ]),
                   _section('Conducteur et véhicule', [
                     ListTile(
