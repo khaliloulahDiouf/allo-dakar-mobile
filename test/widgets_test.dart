@@ -64,6 +64,20 @@ void main() {
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     });
 
+    testWidgets('avec des frais : espèces = frais en ligne + reste au conducteur', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: PaymentChoiceSheet(
+                  options: const ['CASH', 'WAVE'], seats: 2, total: 5000, fee: 500))));
+      expect(find.textContaining('Frais de réservation'), findsOneWidget);
+      expect(find.textContaining('au conducteur en espèces'), findsOneWidget);
+      await tester.tap(find.text('Espèces'));
+      await tester.pump();
+      // Même en espèces, il faut payer les frais : le bouton ne dit plus « Confirmer la réservation ».
+      expect(find.widgetWithText(FilledButton, 'Confirmer et payer'), findsOneWidget);
+      expect(find.text('Confirmer la réservation'), findsNothing);
+    });
+
     testWidgets('un seul moyen : déjà choisi, la confirmation renvoie son code', (tester) async {
       await openSheet(tester, ['CASH']);
       final confirm = find.widgetWithText(FilledButton, 'Confirmer la réservation');
@@ -201,7 +215,14 @@ void main() {
       expect(acceptedMethodsText(null), isNull);
       expect(acceptedMethodsText(<String>[]), isNull);
     });
-    testWidgets('PaymentMethodsPicker coche et décoche un moyen', (tester) async {
+    test('singlePaymentChoice garde un seul moyen : espèces d\'abord', () {
+      expect(singlePaymentChoice(['WAVE', 'ORANGE_MONEY', 'CASH']), {'CASH'});
+      expect(singlePaymentChoice(['ORANGE_MONEY', 'WAVE']), {'WAVE'});
+      expect(singlePaymentChoice(['ORANGE_MONEY']), {'ORANGE_MONEY'});
+      expect(singlePaymentChoice(null), isEmpty);
+      expect(singlePaymentChoice(<String>[]), isEmpty);
+    });
+    testWidgets('PaymentMethodsPicker : un seul moyen à la fois', (tester) async {
       Set<String> selected = {'WAVE'};
       await tester.pumpWidget(_wrap(StatefulBuilder(
         builder: (context, setState) => PaymentMethodsPicker(
@@ -215,11 +236,11 @@ void main() {
 
       await tester.tap(find.text('Espèces'));
       await tester.pump();
-      expect(selected, {'WAVE', 'CASH'});
-
-      await tester.tap(find.text('Wave'));
-      await tester.pump();
       expect(selected, {'CASH'});
+
+      await tester.tap(find.text('Orange Money'));
+      await tester.pump();
+      expect(selected, {'ORANGE_MONEY'});
     });
   });
 }

@@ -132,7 +132,7 @@ class _BookingsPageState extends State<BookingsPage> {
           Wrap(children: [
             if (canPay)
               TextButton(
-                onPressed: () => _go(PaymentsPage(bookingId: id, amount: b['totalAmount'])),
+                onPressed: () => _go(PaymentsPage(bookingId: id, amount: b['totalAmount'], booking: b)),
                 child: const Text('Payer'),
               ),
             if (status == 'PENDING' || status == 'CONFIRMED')

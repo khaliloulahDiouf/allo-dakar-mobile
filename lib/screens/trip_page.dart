@@ -44,14 +44,18 @@ class _TripPageState extends State<TripPage> {
     final accepted = t['acceptedPaymentMethods'];
     if (accepted is! List || accepted.isEmpty) return _classicFlow; // ancien trajet
     List<String> online;
+    num fee;
     try {
       online = await ApiService.paymentMethodCodes();
+      fee = num.tryParse('${(await ApiService.pricing())['reservationFee']}') ?? 0;
     } catch (_) {
       return _classicFlow;
     }
+    // Espèces : les frais de réservation se paient en ligne, donc il faut un moyen en ligne.
+    final canPayFee = online.any((m) => m != 'CASH');
     final options = [
       for (final m in accepted)
-        if ('$m' == 'CASH' || online.contains('$m')) '$m'
+        if ('$m' == 'CASH' ? (fee <= 0 || canPayFee) : online.contains('$m')) '$m'
     ];
     if (options.isEmpty) return _classicFlow;
     // Acceptés par le conducteur mais pas encore traitables (ex. Wave sans clés) : grisés.
@@ -64,7 +68,11 @@ class _TripPageState extends State<TripPage> {
         context: context,
         showDragHandle: true,
         builder: (_) => PaymentChoiceSheet(
-            options: options, unavailable: unavailable, seats: _seats, total: total));
+            options: options,
+            unavailable: unavailable,
+            seats: _seats,
+            total: total,
+            fee: fee));
   }
 
   Future<void> _book(Map<String, dynamic> t, num total) async {
@@ -89,6 +97,7 @@ class _TripPageState extends State<TripPage> {
               builder: (_) => PaymentsPage(
                   bookingId: '${booking['id']}',
                   amount: booking['totalAmount'],
+                  booking: booking,
                   autoMethod: choice == _classicFlow ? null : choice)));
     } catch (e) {
       if (mounted) showError(context, e);

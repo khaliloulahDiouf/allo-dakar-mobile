@@ -9,13 +9,20 @@ class PaymentChoiceSheet extends StatefulWidget {
   final List<String> options;
   final List<String> unavailable;
   final int seats;
+
+  /// Prix du trajet pour [seats] places (sans les frais de réservation).
   final num total;
+
+  /// Frais de réservation : payés en ligne dans tous les cas ; avec les espèces,
+  /// ce sont les seuls frais réglés dans l'appli.
+  final num fee;
   const PaymentChoiceSheet(
       {super.key,
       required this.options,
       this.unavailable = const [],
       required this.seats,
-      required this.total});
+      required this.total,
+      this.fee = 0});
   @override
   State<PaymentChoiceSheet> createState() => _PaymentChoiceSheetState();
 }
@@ -35,7 +42,10 @@ class _PaymentChoiceSheetState extends State<PaymentChoiceSheet> {
                 Text('Réserver ${widget.seats} place${widget.seats > 1 ? 's' : ''}',
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 4),
-                Text('Total : ${money(widget.total)}',
+                Text(
+                    widget.fee > 0
+                        ? 'Trajet : ${money(widget.total)} · Frais de réservation : ${money(widget.fee)}'
+                        : 'Total : ${money(widget.total)}',
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700, color: brandColor)),
                 const SizedBox(height: 12),
@@ -48,8 +58,10 @@ class _PaymentChoiceSheetState extends State<PaymentChoiceSheet> {
                         : Icons.radio_button_unchecked),
                     title: Text(driverPaymentChoices[m] ?? m),
                     subtitle: Text(m == 'CASH'
-                        ? 'Vous payez le conducteur en main propre'
-                        : 'Paiement dans l’appli'),
+                        ? (widget.fee > 0
+                            ? 'Frais ${money(widget.fee)} dans l’appli, ${money(widget.total)} au conducteur en espèces'
+                            : 'Vous payez le conducteur en main propre')
+                        : 'Paiement dans l’appli : ${money(widget.total + widget.fee)}'),
                     onTap: () => setState(() => _selected = m),
                   ),
                 for (final m in widget.unavailable)
@@ -66,8 +78,9 @@ class _PaymentChoiceSheetState extends State<PaymentChoiceSheet> {
                   child: FilledButton(
                     onPressed:
                         _selected == null ? null : () => Navigator.pop(context, _selected),
-                    child: Text(
-                        _selected == 'CASH' ? 'Confirmer la réservation' : 'Confirmer et payer'),
+                    child: Text(_selected == 'CASH' && widget.fee <= 0
+                        ? 'Confirmer la réservation'
+                        : 'Confirmer et payer'),
                   ),
                 ),
               ]),

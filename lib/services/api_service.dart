@@ -183,10 +183,15 @@ class ApiService {
           body: {'reason': reason}));
 
   // --- Paiements ---
-  static Future<Map<String, dynamic>> pay(
-          String bookingId, String method) async =>
-      _map(await request('POST', '/payments',
-          body: {'bookingId': bookingId, 'paymentMethod': method}));
+  /// [feePaymentMethod] (WAVE ou ORANGE_MONEY) : pour une réservation payée en espèces,
+  /// moyen en ligne des frais de réservation (le prix du trajet se règle au conducteur).
+  static Future<Map<String, dynamic>> pay(String bookingId, String method,
+          {String? feePaymentMethod}) async =>
+      _map(await request('POST', '/payments', body: {
+        'bookingId': bookingId,
+        'paymentMethod': method,
+        if (feePaymentMethod != null) 'feePaymentMethod': feePaymentMethod,
+      }));
   /// Moyens de paiement réellement proposés par le serveur (Wave, Orange Money… selon sa configuration).
   /// Avec [bookingId] : seulement ceux que le conducteur accepte pour ce trajet (espèces comprises).
   static Future<List<String>> paymentMethodCodes({String? bookingId}) async => [

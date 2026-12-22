@@ -204,42 +204,55 @@ String paymentHint(List methods) {
   final cash = methods.contains('CASH');
   final online = methods.contains('WAVE') || methods.contains('ORANGE_MONEY');
   if (cash && online) {
-    return 'Après la réservation, vous choisissez : espèces au conducteur ou paiement dans l’appli.';
+    return 'Après la réservation, vous choisissez : tout payer dans l’appli, ou seulement les frais dans l’appli et le trajet en espèces.';
   }
-  if (cash) return 'Vous réglez le conducteur en espèces, en main propre.';
-  return 'Vous payez dans l’appli juste après la réservation.';
+  if (cash) {
+    return 'Vous payez les frais de réservation dans l’appli, puis le trajet en espèces au conducteur.';
+  }
+  return 'Vous payez dans l’appli (Wave ou Orange Money) juste après la réservation.';
 }
 
-/// Cases à cocher : le conducteur choisit comment les passagers le paieront.
+/// Moyen de paiement unique choisi par le conducteur (comme sur le site) : à partir de la
+/// liste de l'API, espèces d'abord, sinon Wave, sinon Orange Money. Vide si rien n'est précisé.
+Set<String> singlePaymentChoice(dynamic accepted) {
+  if (accepted is! List) return {};
+  for (final k in driverPaymentChoices.keys) {
+    if (accepted.any((m) => '$m' == k)) return {k};
+  }
+  return {};
+}
+
+/// Le conducteur choisit UN moyen : espèces, Wave ou Orange Money. Avec Wave ou Orange Money,
+/// le passager choisit entre les deux ; avec espèces, il ne paie en ligne que les frais.
 class PaymentMethodsPicker extends StatelessWidget {
   final Set<String> selected;
   final ValueChanged<Set<String>> onChanged;
   const PaymentMethodsPicker({super.key, required this.selected, required this.onChanged});
+
+  static const _help = {
+    'CASH': 'Le passager vous règle le trajet en main propre ; il ne paie en ligne que les frais de réservation.',
+    'WAVE': 'Le passager paie tout dans l’appli, avec Wave ou Orange Money.',
+    'ORANGE_MONEY': 'Le passager paie tout dans l’appli, avec Wave ou Orange Money.',
+  };
 
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Padding(
           padding: EdgeInsets.only(top: 12, bottom: 2),
-          child: Text('Moyens de paiement acceptés',
+          child: Text('Moyen de paiement',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         ),
-        const Text('Choisissez au moins un moyen : les passagers ne verront que ceux-là.'),
+        const Text('Choisissez comment les passagers vous paieront.'),
         for (final e in driverPaymentChoices.entries)
-          CheckboxListTile(
+          ListTile(
             contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
+            leading: Icon(selected.contains(e.key)
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked),
             title: Text(e.value),
-            value: selected.contains(e.key),
-            onChanged: (on) {
-              final next = {...selected};
-              if (on == true) {
-                next.add(e.key);
-              } else {
-                next.remove(e.key);
-              }
-              onChanged(next);
-            },
+            subtitle: Text(_help[e.key] ?? ''),
+            onTap: () => onChanged({e.key}),
           ),
       ]);
 }

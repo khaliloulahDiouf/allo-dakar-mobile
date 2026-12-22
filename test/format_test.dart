@@ -66,6 +66,7 @@ void main() {
     });
     test('espèces seulement', () {
       expect(paymentHint(['CASH']), contains('en espèces'));
+      expect(paymentHint(['CASH']), contains('frais'));
     });
     test('mobile money seulement', () {
       expect(paymentHint(['WAVE', 'ORANGE_MONEY']), contains('dans l’appli'));

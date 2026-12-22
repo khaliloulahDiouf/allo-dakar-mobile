@@ -73,8 +73,7 @@ class _CreateTripPageState extends State<CreateTripPage> {
       _description.text = _tripText(t, 'description');
       _rules.text = _tripText(t, 'rules');
       _time = _tripTime(t);
-      final accepted = t['acceptedPaymentMethods'];
-      if (accepted is List) _methods.addAll([for (final m in accepted) '$m']);
+      _methods.addAll(singlePaymentChoice(t['acceptedPaymentMethods']));
     }
     _vehicles = _loadVehicles(t == null ? null : _tripVehicleId(t));
   }
@@ -281,8 +280,7 @@ class _EditTripPageState extends State<EditTripPage> {
     _price = TextEditingController(text: _priceText(widget.trip));
     _description = TextEditingController(text: _text('description'));
     _rules = TextEditingController(text: _text('rules'));
-    final accepted = widget.trip['acceptedPaymentMethods'];
-    _methods = {if (accepted is List) for (final m in accepted) '$m'};
+    _methods = singlePaymentChoice(widget.trip['acceptedPaymentMethods']);
     _date = DateTime.tryParse(_text('departureDate'));
     _time = _tripTime(widget.trip);
   }
