@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
 import 'trip_page.dart';
 
-/// Onglet « Rechercher » : la recherche (villes, date, places) est faite par le serveur,
-/// avec un court délai après la frappe, et les résultats arrivent page par page
-/// (la page suivante se charge quand on approche de la fin de la liste).
+/// Onglet « Rechercher » : on choisit départ, arrivée et date (demain par défaut), puis
+/// on appuie sur « Rechercher ». La recherche est faite par le serveur et les résultats
+/// arrivent page par page (la page suivante se charge quand on approche de la fin).
 class SearchTab extends StatefulWidget {
   const SearchTab({super.key});
   @override
@@ -19,17 +18,17 @@ class _SearchTabState extends State<SearchTab> {
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _scroll = ScrollController();
-  DateTime? _date;
+  DateTime? _date = DateTime.now().add(const Duration(days: 1));
   int _minSeats = 1;
   int? _maxPrice; // FCFA par place, null = sans plafond
   String _sort = 'departureDate'; // ou 'pricePerSeat'
-  Timer? _debounce;
+  bool _searched = false; // aucune recherche tant qu'on n'a pas appuyé sur le bouton
 
   List<Map<String, dynamic>> _trips = [];
   int _total = 0;
   int _page = 0;
   bool _hasMore = false;
-  bool _loading = true;
+  bool _loading = false;
   bool _loadingMore = false;
   String? _error;
   int _requestId = 0; // ignore les réponses devenues obsolètes
@@ -37,31 +36,21 @@ class _SearchTabState extends State<SearchTab> {
   @override
   void initState() {
     super.initState();
-    _from.addListener(_onTextChanged);
-    _to.addListener(_onTextChanged);
     _scroll.addListener(_onScroll);
-    _load();
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _from.dispose();
     _to.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  String _lastQuery = '';
-
-  void _onTextChanged() {
-    // Les listeners se déclenchent aussi au simple déplacement du curseur : on ne
-    // relance la recherche que si le texte a réellement changé.
-    final q = '${_from.text.trim()}|${_to.text.trim()}';
-    if (q == _lastQuery) return;
-    _lastQuery = q;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 450), _load);
+  /// Relance la recherche seulement si l'utilisateur en a déjà lancé une
+  /// (changer un filtre avant le premier appui sur « Rechercher » ne fait rien).
+  void _refilter() {
+    if (_searched) _load();
   }
 
   void _onScroll() {
@@ -85,7 +74,9 @@ class _SearchTabState extends State<SearchTab> {
 
   Future<void> _load() async {
     final id = ++_requestId;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _searched = true;
       _loading = true;
       _loadingMore = false;
       _error = null;
@@ -142,13 +133,13 @@ class _SearchTabState extends State<SearchTab> {
     );
     if (d == null) return;
     setState(() => _date = d);
-    _load();
+    _refilter();
   }
 
   Future<void> _openTrip(String id) async {
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => TripPage(id: id)));
-    if (mounted) _load();
+    if (mounted) _refilter();
   }
 
   void _swapCities() {
@@ -179,7 +170,7 @@ class _SearchTabState extends State<SearchTab> {
                     tooltip: 'Effacer la date',
                     onPressed: () {
                       setState(() => _date = null);
-                      _load();
+                      _refilter();
                     },
                     icon: const Icon(Icons.clear)),
               IconButton(
@@ -187,6 +178,13 @@ class _SearchTabState extends State<SearchTab> {
                   onPressed: _swapCities,
                   icon: const Icon(Icons.swap_vert)),
             ]),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              initiallyExpanded: _minSeats > 1 || _maxPrice != null || _sort != 'departureDate',
+              title: const Text('Filtres de recherche', style: TextStyle(fontSize: 14)),
+              children: [
             Row(children: [
               const Icon(Icons.event_seat, size: 18, color: Colors.black54),
               const SizedBox(width: 6),
@@ -197,7 +195,7 @@ class _SearchTabState extends State<SearchTab> {
                   onPressed: _minSeats > 1
                       ? () {
                           setState(() => _minSeats--);
-                          _load();
+                          _refilter();
                         }
                       : null,
                   icon: const Icon(Icons.remove_circle_outline)),
@@ -207,7 +205,7 @@ class _SearchTabState extends State<SearchTab> {
                   onPressed: _minSeats < 8
                       ? () {
                           setState(() => _minSeats++);
-                          _load();
+                          _refilter();
                         }
                       : null,
                   icon: const Icon(Icons.add_circle_outline)),
@@ -222,7 +220,7 @@ class _SearchTabState extends State<SearchTab> {
                     selected: _maxPrice == p,
                     onSelected: (_) {
                       setState(() => _maxPrice = p);
-                      _load();
+                      _refilter();
                     },
                   ),
               ]),
@@ -236,7 +234,7 @@ class _SearchTabState extends State<SearchTab> {
                   selected: _sort == 'departureDate',
                   onSelected: (_) {
                     setState(() => _sort = 'departureDate');
-                    _load();
+                    _refilter();
                   },
                 ),
                 ChoiceChip(
@@ -244,16 +242,48 @@ class _SearchTabState extends State<SearchTab> {
                   selected: _sort == 'pricePerSeat',
                   onSelected: (_) {
                     setState(() => _sort = 'pricePerSeat');
-                    _load();
+                    _refilter();
                   },
                 ),
               ]),
+            ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _loading ? null : _load,
+                icon: const Icon(Icons.search),
+                label: const Text('Rechercher'),
+              ),
             ),
           ]),
         ),
       );
 
+  /// Résultats, avec un titre par jour quand ils sont triés par date.
+  List<Object> get _rows {
+    final rows = <Object>[];
+    String? day;
+    for (final t in _trips) {
+      if (_sort == 'departureDate') {
+        final d = '${t['departureDate']}';
+        if (d != day) {
+          day = d;
+          rows.add(fmtDayHeader(d));
+        }
+      }
+      rows.add(t);
+    }
+    return rows;
+  }
+
   Widget _resultsList() {
+    if (!_searched) {
+      return emptyState(Icons.search,
+          'Choisissez vos villes et la date, puis appuyez sur « Rechercher ».');
+    }
     if (_loading && _trips.isEmpty && _error == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -286,11 +316,12 @@ class _SearchTabState extends State<SearchTab> {
                     : 'Aucun trajet publié pour le moment')),
       ]);
     } else {
+      final rows = _rows;
       body = ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
-        itemCount: _trips.length + 2,
+        itemCount: rows.length + 2,
         itemBuilder: (context, i) {
           if (i == 0) {
             return Padding(
@@ -299,15 +330,27 @@ class _SearchTabState extends State<SearchTab> {
                   style: const TextStyle(color: Colors.black54)),
             );
           }
-          if (i == _trips.length + 1) {
+          if (i == rows.length + 1) {
             return _loadingMore
                 ? const Padding(
                     padding: EdgeInsets.all(16),
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
                 : const SizedBox(height: 8);
           }
-          final t = _trips[i - 1];
-          return tripTile(t, onTap: () => _openTrip('${t['id']}'));
+          final row = rows[i - 1];
+          if (row is String) {
+            return Container(
+              width: double.infinity,
+              color: const Color(0xFFE9EDF3),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(row, style: const TextStyle(fontWeight: FontWeight.w700)),
+            );
+          }
+          final t = row as Map<String, dynamic>;
+          return Column(children: [
+            searchResultTile(t, onTap: () => _openTrip('${t['id']}')),
+            const Divider(height: 1),
+          ]);
         },
       );
     }

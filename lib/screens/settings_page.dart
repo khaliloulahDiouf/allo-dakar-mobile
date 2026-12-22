@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/ui.dart';
@@ -43,8 +45,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _deactivate() async {
     final ok = await confirm(
         context,
-        'Désactiver votre compte ? Vous serez déconnecté et ne pourrez plus vous connecter. '
-        'Le service client peut le réactiver sur demande.');
+        'Supprimer votre compte ? Il sera désactivé : vous serez déconnecté et ne pourrez plus vous connecter. '
+        'Vos données ne sont pas effacées mais ne sont plus visibles ; le service client peut réactiver le compte sur demande.');
     if (!ok) return;
     try {
       await ApiService.deactivateAccount();
@@ -118,11 +120,19 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.person_off_outlined, color: Colors.red),
-                title: const Text('Désactiver mon compte',
+                title: const Text('Supprimer mon compte',
                     style: TextStyle(color: Colors.red)),
                 onTap: _deactivate,
               ),
               _section('Application'),
+              if (AppConfig.privacyUrl.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined, color: brandColor),
+                  title: const Text('Politique de confidentialité'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => launchUrl(Uri.parse(AppConfig.privacyUrl),
+                      mode: LaunchMode.externalApplication),
+                ),
               ListTile(
                 leading: const Icon(Icons.info_outline, color: brandColor),
                 title: const Text('À propos'),
@@ -130,7 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'Allo Dakar',
+                  applicationName: 'AndeTukki',
                   applicationVersion: _appVersion,
                   children: const [
                     Padding(

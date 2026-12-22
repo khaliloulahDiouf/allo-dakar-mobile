@@ -21,7 +21,7 @@ class TripSearchPage {
   const TripSearchPage(this.items, this.totalElements, this.totalPages);
 }
 
-/// Client de l'API Allo Dakar (contrat issu de /v3/api-docs).
+/// Client de l'API AndeTukki (contrat issu de /v3/api-docs).
 /// Toutes les réponses sont enveloppées : { success, message, data }.
 /// Les listes paginées ont `data` = tableau et `pagination` à part.
 class ApiService {
@@ -188,8 +188,12 @@ class ApiService {
       _map(await request('POST', '/payments',
           body: {'bookingId': bookingId, 'paymentMethod': method}));
   /// Moyens de paiement réellement proposés par le serveur (Wave, Orange Money… selon sa configuration).
-  static Future<List<String>> paymentMethodCodes() async =>
-      [for (final m in _list(await request('GET', '/payments/methods'))) '$m'];
+  /// Avec [bookingId] : seulement ceux que le conducteur accepte pour ce trajet (espèces comprises).
+  static Future<List<String>> paymentMethodCodes({String? bookingId}) async => [
+        for (final m in _list(await request('GET', '/payments/methods',
+            query: bookingId == null ? null : {'bookingId': bookingId})))
+          '$m'
+      ];
   static Future<List<dynamic>> myPayments() async =>
       _list(await request('GET', '/payments/me', query: _bigPage));
   static Future<Map<String, dynamic>> payment(String id) async =>

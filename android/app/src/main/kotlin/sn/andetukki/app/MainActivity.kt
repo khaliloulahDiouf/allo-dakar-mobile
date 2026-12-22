@@ -1,4 +1,4 @@
-package sn.allodakar.allo_dakar
+package sn.andetukki.app
 
 import io.flutter.embedding.android.FlutterActivity
 

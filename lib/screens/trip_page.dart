@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../widgets/payment_choice_sheet.dart';
 import '../widgets/ui.dart';
 import 'driver_public_page.dart';
 import 'login_page.dart';
@@ -24,7 +25,7 @@ class _TripPageState extends State<TripPage> {
   Future<void> _openMap(Map<String, dynamic> t) async {
     String clean(dynamic v) => v == null ? '' : '$v'.trim();
     final place = [
-      clean(t['meetingPoint']).isNotEmpty ? clean(t['meetingPoint']) : clean(t['departureAddress']),
+      clean(t['departureAddress']).isNotEmpty ? clean(t['departureAddress']) : clean(t['meetingPoint']),
       clean(t['departureCity']),
       'Sénégal',
     ].where((e) => e.isNotEmpty).join(', ');
@@ -33,7 +34,40 @@ class _TripPageState extends State<TripPage> {
     if (!ok && mounted) showError(context, "Impossible d'ouvrir la carte.");
   }
 
-  Future<void> _book() async {
+  /// Valeur renvoyée par [_askMethod] quand on garde l'ancien parcours (écran de paiement).
+  static const _classicFlow = '*';
+
+  /// Fenêtre de choix du moyen de paiement, parmi ceux acceptés par le conducteur et
+  /// réellement disponibles sur le serveur. Renvoie le code choisi, [_classicFlow] si
+  /// on ne peut pas proposer de choix ici, ou null si le passager abandonne.
+  Future<String?> _askMethod(Map<String, dynamic> t, num total) async {
+    final accepted = t['acceptedPaymentMethods'];
+    if (accepted is! List || accepted.isEmpty) return _classicFlow; // ancien trajet
+    List<String> online;
+    try {
+      online = await ApiService.paymentMethodCodes();
+    } catch (_) {
+      return _classicFlow;
+    }
+    final options = [
+      for (final m in accepted)
+        if ('$m' == 'CASH' || online.contains('$m')) '$m'
+    ];
+    if (options.isEmpty) return _classicFlow;
+    // Acceptés par le conducteur mais pas encore traitables (ex. Wave sans clés) : grisés.
+    final unavailable = [
+      for (final m in accepted)
+        if (!options.contains('$m')) '$m'
+    ];
+    if (!mounted) return null;
+    return showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => PaymentChoiceSheet(
+            options: options, unavailable: unavailable, seats: _seats, total: total));
+  }
+
+  Future<void> _book(Map<String, dynamic> t, num total) async {
     if (!await AuthService.signedIn) {
       if (!mounted) return;
       Navigator.push(
@@ -42,14 +76,20 @@ class _TripPageState extends State<TripPage> {
     }
     setState(() => _busy = true);
     try {
+      final choice = await _askMethod(t, total);
+      if (choice == null) return; // le passager a fermé la fenêtre
       final booking = await ApiService.book(widget.id, _seats);
       if (!mounted) return;
-      showInfo(context, 'Réservation créée. Le paiement la confirmera.');
+      if (choice == _classicFlow) {
+        showInfo(context, 'Réservation créée. Choisissez comment payer.');
+      }
       Navigator.push(
           context,
           MaterialPageRoute(
               builder: (_) => PaymentsPage(
-                  bookingId: '${booking['id']}', amount: booking['totalAmount'])));
+                  bookingId: '${booking['id']}',
+                  amount: booking['totalAmount'],
+                  autoMethod: choice == _classicFlow ? null : choice)));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -109,6 +149,9 @@ class _TripPageState extends State<TripPage> {
             final available = int.tryParse('${t['availableSeats']}') ?? 0;
             final price = num.tryParse('${t['pricePerSeat']}') ?? 0;
             final canBook = t['status'] == 'PUBLISHED' && available > 0;
+            final methods = t['acceptedPaymentMethods'];
+            final rating = num.tryParse('${t['driverRating']}');
+            final reviews = int.tryParse('${t['driverReviewCount']}') ?? 0;
             final vehicleText = [vehicle['brand'], vehicle['model'], vehicle['color']]
                 .where((x) => x != null)
                 .join(' ');
@@ -129,11 +172,12 @@ class _TripPageState extends State<TripPage> {
                                 style: const TextStyle(
                                     fontSize: 22, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
-                            Text('${fmtIsoDate(t['departureDate'])} à ${fmtTime(t['departureTime'])}',
-                                style: const TextStyle(fontSize: 15)),
+                            Text('${fmtDayHeader(t['departureDate'])} à ${fmtTime(t['departureTime'])}',
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 10),
                             Row(children: [
-                              statusChip(t['status']),
+                              if (t['status'] != 'PUBLISHED') statusChip(t['status']),
                               const Spacer(),
                               Text(money(t['pricePerSeat']),
                                   style: const TextStyle(
@@ -145,6 +189,13 @@ class _TripPageState extends State<TripPage> {
                           ]),
                     ),
                   ),
+                  if (methods is List && methods.isNotEmpty)
+                    _section('Comment payer', [
+                      PaymentPills(methods),
+                      const SizedBox(height: 8),
+                      Text(paymentHint(methods),
+                          style: const TextStyle(color: Colors.black54)),
+                    ]),
                   _section('Itinéraire', [
                     infoRow(Icons.trip_origin, 'Départ', t['departureAddress']),
                     infoRow(Icons.place, 'Arrivée', t['destinationAddress']),
@@ -170,7 +221,9 @@ class _TripPageState extends State<TripPage> {
                               ? null
                               : '${t['driverFullName']}'),
                       title: Text(val(t['driverFullName'])),
-                      subtitle: const Text('Voir le profil et les avis'),
+                      subtitle: Text(rating != null && reviews > 0
+                          ? '★ ${rating.toStringAsFixed(1)} ($reviews avis) · Voir le profil'
+                          : 'Voir le profil et les avis'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: t['driverId'] == null
                           ? null
@@ -225,7 +278,9 @@ class _TripPageState extends State<TripPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: FilledButton(
-                          onPressed: _busy || !canBook ? null : _book,
+                          onPressed: _busy || !canBook
+                              ? null
+                              : () => _book(t, price * _seats),
                           child: Text(_busy
                               ? 'Réservation...'
                               : canBook

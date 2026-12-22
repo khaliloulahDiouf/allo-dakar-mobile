@@ -1,4 +1,4 @@
-# Allo Dakar — application mobile (Flutter)
+# AndeTukki — application mobile (Flutter)
 
 Application de covoiturage interurbain pour le Sénégal (passagers et conducteurs), connectée au
 backend Spring Boot et à Keycloak (dépôt `allo-dakar-backend`).

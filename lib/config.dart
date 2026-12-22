@@ -17,6 +17,9 @@ class AppConfig {
   /// Une version publiée doit être construite avec des adresses https :
   /// flutter build appbundle --dart-define=API_BASE_URL=https://... --dart-define=KEYCLOAK_BASE_URL=https://...
   static const allowInsecure = !kReleaseMode;
+  /// Adresse publique de la politique de confidentialité (obligatoire pour le Play Store) ; vide = lien masqué.
+  /// flutter build appbundle --dart-define=PRIVACY_URL=https://.../confidentialite
+  static const privacyUrl = String.fromEnvironment('PRIVACY_URL');
   static const realm = 'allo-dakar';
   static const clientId = 'allo-dakar-frontend';
   static const redirectUri = 'sn.allodakar.app://callback';

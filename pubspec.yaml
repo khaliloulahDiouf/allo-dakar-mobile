@@ -1,5 +1,5 @@
 name: allo_dakar
-description: Application mobile Allo Dakar connectée au backend Spring Boot.
+description: Application mobile AndeTukki connectée au backend Spring Boot.
 publish_to: none
 version: 1.0.0+1
 environment:
@@ -20,4 +20,4 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
-  uses-material-design: true
+  uses-material-design: true

@@ -73,7 +73,7 @@ class _LoginPageState extends State<LoginPage> {
                 const Icon(Icons.directions_car, size: 58, color: brandColor),
           ),
           const SizedBox(height: 18),
-          const Text('Allo Dakar',
+          const Text('AndeTukki',
               style: TextStyle(
                   fontSize: 34,
                   fontWeight: FontWeight.bold,

@@ -5,15 +5,14 @@ import '../widgets/ui.dart';
 import 'account_page.dart';
 import 'become_driver_page.dart';
 import 'bookings_page.dart';
-import 'driver_page.dart';
-import 'hub_page.dart';
 import 'login_page.dart';
 import 'phone_required_page.dart';
 import 'search_tab.dart';
 import 'trip_forms.dart';
 
-/// Écran principal : barre de navigation Accueil / Rechercher / Annoncer /
-/// Réservations / Profil. « Annoncer » ouvre un écran sans changer d'onglet.
+/// Écran principal : on arrive directement sur la recherche. Barre de navigation
+/// Rechercher / Annoncer / Réservations / Profil. « Annoncer » ouvre un écran sans
+/// changer d'onglet ; l'espace conducteur est dans « Profil ».
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
   @override
@@ -75,18 +74,6 @@ class _HomePageState extends State<HomePage> {
     return false;
   }
 
-  Future<void> _openDriverSide() async {
-    if (!await _ensureSignedIn()) return;
-    final roles = await AuthService.roles();
-    if (!mounted) return;
-    await Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => roles.contains('DRIVER')
-                ? const DriverPage()
-                : const BecomeDriverPage()));
-  }
-
   Future<void> _announce() async {
     if (!await _ensureSignedIn()) return;
     final roles = await AuthService.roles();
@@ -100,14 +87,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _select(int i) {
-    if (i == 2) {
+    if (i == 1) {
       _announce();
       return;
     }
     setState(() {
       _index = i;
       _visited.add(i);
-      if (i == 3) _bookingsEpoch++;
+      if (i == 2) _bookingsEpoch++;
     });
   }
 
@@ -135,24 +122,19 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: IndexedStack(index: _index, children: [
-          _tab(0, HubTab(onPassenger: () => _select(1), onDriver: _openDriverSide)),
-          _tab(1, const SearchTab()),
+          _tab(0, const SearchTab()),
           const SizedBox.shrink(),
           _tab(
-              3,
+              2,
               _authOnly(KeyedSubtree(
                   key: ValueKey('bookings-$_bookingsEpoch'),
                   child: const BookingsPage()))),
-          _tab(4, _authOnly(const AccountTab())),
+          _tab(3, _authOnly(const AccountTab())),
         ]),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: _select,
           destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Accueil'),
             NavigationDestination(icon: Icon(Icons.search), label: 'Rechercher'),
             NavigationDestination(
                 icon: Icon(Icons.add_circle_outline),

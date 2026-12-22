@@ -105,6 +105,19 @@ String fmtIsoDate(dynamic iso) {
   return '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
+const _daysLong = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const _monthsLong = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
+];
+
+/// "2026-12-18" -> "Vendredi 18 décembre" (titre de groupe dans la liste des résultats).
+String fmtDayHeader(dynamic iso) {
+  final d = DateTime.tryParse('$iso');
+  if (d == null) return val(iso);
+  return '${_daysLong[d.weekday - 1]} ${d.day} ${_monthsLong[d.month - 1]}';
+}
+
 String fmtDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
@@ -150,6 +163,86 @@ Map<String, dynamic> clean(Map<String, dynamic> m) => {
       for (final e in m.entries)
         if (e.value != null && '${e.value}'.trim().isNotEmpty) e.key: e.value,
     };
+
+// ---------- Moyens de paiement du trajet ----------
+/// Moyens que le conducteur peut accepter pour un trajet (valeurs de l'API).
+const driverPaymentChoices = {
+  'CASH': 'Espèces',
+  'WAVE': 'Wave',
+  'ORANGE_MONEY': 'Orange Money',
+};
+
+/// « Espèces, Wave » à partir de la liste renvoyée par l'API ; null si rien n'est précisé.
+String? acceptedMethodsText(dynamic methods) {
+  if (methods is! List || methods.isEmpty) return null;
+  return [for (final m in methods) driverPaymentChoices['$m'] ?? '$m'].join(', ');
+}
+
+/// Pastilles (en texte, sans icône à deviner) des moyens de paiement acceptés.
+class PaymentPills extends StatelessWidget {
+  final dynamic methods;
+  const PaymentPills(this.methods, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final m = methods;
+    if (m is! List || m.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 6, runSpacing: 4, children: [
+      for (final x in m)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+              color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)),
+          child: Text(driverPaymentChoices['$x'] ?? '$x',
+              style: const TextStyle(fontSize: 12)),
+        ),
+    ]);
+  }
+}
+
+/// Phrase qui explique au passager comment il paiera, selon ce que le conducteur accepte.
+String paymentHint(List methods) {
+  final cash = methods.contains('CASH');
+  final online = methods.contains('WAVE') || methods.contains('ORANGE_MONEY');
+  if (cash && online) {
+    return 'Après la réservation, vous choisissez : espèces au conducteur ou paiement dans l’appli.';
+  }
+  if (cash) return 'Vous réglez le conducteur en espèces, en main propre.';
+  return 'Vous payez dans l’appli juste après la réservation.';
+}
+
+/// Cases à cocher : le conducteur choisit comment les passagers le paieront.
+class PaymentMethodsPicker extends StatelessWidget {
+  final Set<String> selected;
+  final ValueChanged<Set<String>> onChanged;
+  const PaymentMethodsPicker({super.key, required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 12, bottom: 2),
+          child: Text('Moyens de paiement acceptés',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        ),
+        const Text('Choisissez au moins un moyen : les passagers ne verront que ceux-là.'),
+        for (final e in driverPaymentChoices.entries)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(e.value),
+            value: selected.contains(e.key),
+            onChanged: (on) {
+              final next = {...selected};
+              if (on == true) {
+                next.add(e.key);
+              } else {
+                next.remove(e.key);
+              }
+              onChanged(next);
+            },
+          ),
+      ]);
+}
 
 // ---------- Style ----------
 const cardShape = RoundedRectangleBorder(
@@ -314,6 +407,71 @@ Widget tripTile(Map<String, dynamic> trip, {VoidCallback? onTap}) => Card(
       clipBehavior: Clip.antiAlias,
       child: tripListTile(trip, onTap: onTap),
     );
+
+/// Résultat de recherche pour le passager : l'heure à gauche, le trajet au milieu
+/// (avec le point de rencontre), le prix et les places à droite, puis les moyens de
+/// paiement acceptés par le conducteur.
+Widget searchResultTile(Map<String, dynamic> trip, {VoidCallback? onTap}) {
+  String? text(String key) {
+    final v = trip[key];
+    final s = v == null ? '' : '$v'.trim();
+    return s.isEmpty ? null : s;
+  }
+
+  final from = text('departureAddress') ?? text('meetingPoint');
+  final to = text('destinationAddress');
+  final methods = trip['acceptedPaymentMethods'];
+  final seats = int.tryParse('${trip['availableSeats']}') ?? 0;
+  final rating = num.tryParse('${trip['driverRating']}');
+  final reviews = int.tryParse('${trip['driverReviewCount']}') ?? 0;
+  const grey = TextStyle(fontSize: 13, color: Colors.black54);
+  return InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 58,
+          child: Text(fmtTime(trip['departureTime']),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(val(trip['departureCity']),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (from != null) Text(from, style: grey),
+            const SizedBox(height: 8),
+            Text(val(trip['destinationCity']),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (to != null) Text(to, style: grey),
+            if (methods is List && methods.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: PaymentPills(methods),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(money(trip['pricePerSeat']),
+              style: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: brandColor)),
+          const SizedBox(height: 4),
+          Text('$seats place${seats > 1 ? 's' : ''}', style: grey),
+          if (rating != null && reviews > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.star, size: 14, color: Colors.amber),
+                const SizedBox(width: 2),
+                Text('${rating.toStringAsFixed(1)} ($reviews)', style: grey),
+              ]),
+            ),
+        ]),
+      ]),
+    ),
+  );
+}
 
 /// Liste chargée une seule fois (et à la demande), avec « tirer pour actualiser ».
 class LoadList extends StatefulWidget {
@@ -496,17 +654,26 @@ class _CityFieldState extends State<CityField> {
                   .take(6);
             },
             fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
-                TextField(
-              controller: controller,
-              focusNode: focusNode,
-              onSubmitted: (_) => onSubmitted(),
-              decoration: InputDecoration(
-                labelText: widget.label,
-                filled: true,
-                fillColor: Colors.white,
-                prefixIcon: widget.icon == null ? null : Icon(widget.icon),
-                border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12))),
+                ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => TextField(
+                controller: controller,
+                focusNode: focusNode,
+                onSubmitted: (_) => onSubmitted(),
+                decoration: InputDecoration(
+                  labelText: widget.label,
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: widget.icon == null ? null : Icon(widget.icon),
+                  suffixIcon: value.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Effacer',
+                          icon: const Icon(Icons.cancel, color: Colors.black38),
+                          onPressed: controller.clear),
+                  border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12))),
+                ),
               ),
             ),
             optionsViewBuilder: (context, onSelected, options) => Align(

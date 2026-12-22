@@ -14,14 +14,14 @@ void main() {
     navigatorKey.currentState?.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
   };
-  runApp(const AlloDakarApp());
+  runApp(const AndeTukkiApp());
 }
 
-class AlloDakarApp extends StatelessWidget {
-  const AlloDakarApp({super.key});
+class AndeTukkiApp extends StatelessWidget {
+  const AndeTukkiApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Allo Dakar',
+        title: 'AndeTukki',
         navigatorKey: navigatorKey,
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],

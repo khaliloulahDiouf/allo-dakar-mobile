@@ -1,6 +1,6 @@
-# Allo Dakar — application Flutter
+# AndeTukki — application Flutter
 
-Application mobile Flutter « Allo Dakar » pour le Sénégal, connectée à un backend Spring Boot.
+Application mobile Flutter « AndeTukki » pour le Sénégal, connectée à un backend Spring Boot.
 
 ## Backend et authentification
 

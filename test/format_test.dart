@@ -51,6 +51,26 @@ void main() {
     });
   });
 
+  group('fmtDayHeader', () {
+    test('jour de la semaine, jour et mois en toutes lettres', () {
+      expect(fmtDayHeader('2026-12-18'), 'Vendredi 18 décembre');
+      expect(fmtDayHeader('2026-01-05'), 'Lundi 5 janvier');
+    });
+    test('texte illisible renvoyé tel quel', () {
+      expect(fmtDayHeader('n/a'), 'n/a');
+    });
+  });
+  group('paymentHint', () {
+    test('espèces et paiement dans l’appli', () {
+      expect(paymentHint(['CASH', 'WAVE']), contains('vous choisissez'));
+    });
+    test('espèces seulement', () {
+      expect(paymentHint(['CASH']), contains('en espèces'));
+    });
+    test('mobile money seulement', () {
+      expect(paymentHint(['WAVE', 'ORANGE_MONEY']), contains('dans l’appli'));
+    });
+  });
   group('divers', () {
     test('statusFr et clean', () {
       expect(statusFr('PUBLISHED'), 'Publié');

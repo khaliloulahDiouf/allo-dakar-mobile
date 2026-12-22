@@ -1,0 +1,5 @@
+# Copiez ce fichier en key.properties (ignoré par git) et remplissez-le. Ne commitez JAMAIS le vrai fichier ni la clé.
+storePassword=<mot de passe du keystore>
+keyPassword=<mot de passe de la clé>
+keyAlias=andetukki
+storeFile=../andetukki-release.jks
