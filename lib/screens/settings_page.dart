@@ -42,15 +42,17 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _deactivate() async {
+  Future<void> _deleteAccount() async {
     final ok = await confirm(
         context,
-        'Supprimer votre compte ? Il sera désactivé : vous serez déconnecté et ne pourrez plus vous connecter. '
-        'Vos données ne sont pas effacées mais ne sont plus visibles ; le service client peut réactiver le compte sur demande.');
+        'Supprimer définitivement votre compte ? Vos informations personnelles (nom, téléphone, e-mail, photo, documents) '
+        'seront effacées et vous ne pourrez plus vous connecter. Cette action est irréversible. '
+        "L'historique des réservations et des paiements est conservé sans votre nom.");
     if (!ok) return;
     try {
-      await ApiService.deactivateAccount();
-      await AuthService.signOut();
+      await ApiService.deleteAccount();
+      // Le compte Keycloak n'existe plus : inutile d'ouvrir la page de déconnexion, on efface la session locale.
+      await AuthService.logout();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
           context,
@@ -122,7 +124,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 leading: const Icon(Icons.person_off_outlined, color: Colors.red),
                 title: const Text('Supprimer mon compte',
                     style: TextStyle(color: Colors.red)),
-                onTap: _deactivate,
+                onTap: _deleteAccount,
               ),
               _section('Application'),
               if (AppConfig.privacyUrl.isNotEmpty)

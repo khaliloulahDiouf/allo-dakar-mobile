@@ -354,9 +354,10 @@ class ApiService {
     }
   }
 
-  /// Désactive mon compte (refusé tant que des réservations ou trajets sont en cours).
-  static Future<void> deactivateAccount() async {
-    await request('POST', '/users/me/deactivate');
+  /// Supprime mon compte et efface mes données personnelles (irréversible ; refusé tant que des réservations,
+  /// trajets ou remboursements sont en cours).
+  static Future<void> deleteAccount() async {
+    await request('DELETE', '/users/me');
   }
 
   static Future<Map<String, dynamic>> removePhoto() async =>
