@@ -158,6 +158,59 @@ const _statusFr = {
 };
 String statusFr(dynamic s) => _statusFr['$s'] ?? val(s);
 
+/// E-mail réel d'un compte, ou null s'il manque ou s'il est factice (le serveur en fabrique un
+/// quand le compte n'a pas d'e-mail, ou après la suppression du compte).
+String? realEmail(dynamic email) {
+  final s = '${email ?? ''}'.trim();
+  if (s.isEmpty || s == 'null') return null;
+  final l = s.toLowerCase();
+  if (l.endsWith('@unresolved.allodakar.sn') || l.endsWith('@anonyme.invalid')) return null;
+  return s;
+}
+
+// ---------- Réservations : paiement en ligne ou en espèces ----------
+num? _asNum(dynamic x) => x is num ? x : num.tryParse('$x');
+
+/// Vrai si le passager règle le trajet en espèces au conducteur : seuls les frais de
+/// réservation passent par l'application.
+bool isCashBooking(Map b) => '${b['paymentMethod']}' == 'CASH';
+
+/// Prix du trajet pour les places réservées, sans les frais de réservation.
+num tripAmount(Map b) {
+  final unit = _asNum(b['unitPrice']);
+  final seats = _asNum(b['numberOfSeats']);
+  if (unit != null && seats != null) return unit * seats;
+  return (_asNum(b['totalAmount']) ?? 0) - (_asNum(b['reservationFee']) ?? 0);
+}
+
+/// Phrase qui dit qui doit payer quoi pour cette réservation, ou null s'il n'y a rien à dire
+/// (réservation annulée, refusée ou expirée ; passager qui a payé en ligne).
+String? bookingPaymentText(Map b, {required bool forDriver}) {
+  if (!const {'PENDING', 'CONFIRMED', 'COMPLETED'}.contains('${b['status']}')) return null;
+  final method = '${b['paymentMethod']}';
+  final paid = '${b['paymentStatus']}' == 'SUCCESS';
+  if (method == 'CASH') {
+    final due = money(tripAmount(b));
+    final fee = _asNum(b['reservationFee']) ?? 0;
+    if (fee > 0 && !paid) {
+      return forDriver
+          ? 'Espèces · en attente du paiement des frais par le passager'
+          : 'Espèces : payez les frais de réservation (${money(fee)}) pour confirmer. '
+              'Vous remettrez $due au conducteur.';
+    }
+    return forDriver
+        ? 'À encaisser en espèces : $due${fee > 0 ? ' (frais déjà payés en ligne)' : ''}'
+        : '${fee > 0 ? 'Frais payés en ligne : ${money(fee)}. ' : ''}'
+            'À remettre au conducteur en espèces : $due';
+  }
+  if (!forDriver) return null; // le passager voit déjà « Paiement : Réussi »
+  if (method == 'null' || method.isEmpty) return 'Paiement : ${statusFr(b['paymentStatus'])}';
+  final name = driverPaymentChoices[method] ?? method;
+  return paid
+      ? 'Payé en ligne ($name) : rien à encaisser'
+      : 'Paiement en ligne ($name) : ${statusFr(b['paymentStatus'])}';
+}
+
 /// Retire les chaînes vides d'un corps de requête.
 Map<String, dynamic> clean(Map<String, dynamic> m) => {
       for (final e in m.entries)

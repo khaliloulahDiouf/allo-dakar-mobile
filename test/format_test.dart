@@ -79,4 +79,61 @@ void main() {
       expect(clean({'a': ' ', 'b': 'x', 'c': null}), {'b': 'x'});
     });
   });
+
+  group('réservations en espèces', () {
+    final cash = {
+      'status': 'CONFIRMED',
+      'paymentStatus': 'SUCCESS',
+      'paymentMethod': 'CASH',
+      'unitPrice': 2000,
+      'numberOfSeats': 2,
+      'reservationFee': 500,
+      'totalAmount': 4500,
+    };
+
+    test('prix du trajet sans les frais', () {
+      expect(tripAmount(cash), 4000);
+      expect(tripAmount({'totalAmount': 4500, 'reservationFee': 500}), 4000);
+    });
+
+    test('le conducteur sait combien encaisser', () {
+      final text = bookingPaymentText(cash, forDriver: true)!;
+      expect(text, contains('À encaisser en espèces : 4\u00A0000\u00A0FCFA'));
+      expect(text, contains('frais déjà payés en ligne'));
+    });
+
+    test('le passager sait combien remettre', () {
+      final text = bookingPaymentText(cash, forDriver: false)!;
+      expect(text, contains('Frais payés en ligne : 500\u00A0FCFA'));
+      expect(text, contains('À remettre au conducteur en espèces : 4\u00A0000\u00A0FCFA'));
+    });
+
+    test('frais pas encore payés : réservation en attente', () {
+      final unpaid = {...cash, 'status': 'PENDING', 'paymentStatus': 'PENDING'};
+      expect(bookingPaymentText(unpaid, forDriver: true), contains('en attente'));
+      expect(bookingPaymentText(unpaid, forDriver: false), contains('payez les frais'));
+    });
+
+    test('paiement en ligne : rien à encaisser', () {
+      final wave = {...cash, 'paymentMethod': 'WAVE', 'totalAmount': 4500};
+      expect(bookingPaymentText(wave, forDriver: true), contains('rien à encaisser'));
+      expect(bookingPaymentText(wave, forDriver: false), isNull);
+    });
+
+    test('réservation annulée : rien à afficher', () {
+      expect(bookingPaymentText({...cash, 'status': 'CANCELLED'}, forDriver: true), isNull);
+    });
+  });
+
+  group('e-mails factices', () {
+    test('masqués', () {
+      expect(realEmail('abc@unresolved.allodakar.sn'), isNull);
+      expect(realEmail('supprime-1@anonyme.invalid'), isNull);
+      expect(realEmail(null), isNull);
+      expect(realEmail(' '), isNull);
+    });
+    test('un vrai e-mail est gardé', () {
+      expect(realEmail(' aminata@example.com '), 'aminata@example.com');
+    });
+  });
 }

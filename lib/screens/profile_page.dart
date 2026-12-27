@@ -133,7 +133,7 @@ class _ProfilePageState extends State<ProfilePage> {
             }
             return ListView(padding: const EdgeInsets.all(18), children: [
               _photoBlock(u),
-              Text('E-mail : ${val(u['email'])}'),
+              Text('E-mail : ${realEmail(u['email']) ?? 'Non renseigné'}'),
               Text('Rôles : ${(u['roles'] is List ? (u['roles'] as List).join(', ') : val(u['roles']))}'),
               Text('Statut du compte : ${statusFr(u['status'])}'),
               const SizedBox(height: 8),

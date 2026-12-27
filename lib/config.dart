@@ -20,6 +20,10 @@ class AppConfig {
   /// Adresse publique de la politique de confidentialité (obligatoire pour le Play Store) ; vide = lien masqué.
   /// flutter build appbundle --dart-define=PRIVACY_URL=https://.../confidentialite
   static const privacyUrl = String.fromEnvironment('PRIVACY_URL');
+  /// Numéro du service client (format international). Modifiable sans toucher au code :
+  /// flutter build appbundle --dart-define=SUPPORT_PHONE=+221...
+  static const supportPhone =
+      String.fromEnvironment('SUPPORT_PHONE', defaultValue: '+221779221682');
   static const realm = 'allo-dakar';
   static const clientId = 'allo-dakar-frontend';
   static const redirectUri = 'sn.allodakar.app://callback';

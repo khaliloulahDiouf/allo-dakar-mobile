@@ -343,6 +343,11 @@ class _EditTripPageState extends State<EditTripPage> {
         Text('${val(t['departureCity'])} → ${val(t['destinationCity'])}',
             style: Theme.of(context).textTheme.titleMedium),
         const Text('Les villes ne peuvent pas être modifiées.'),
+        const SizedBox(height: 4),
+        const Text(
+            'Si des passagers ont déjà réservé, seules la description et les consignes '
+            'peuvent être modifiées. Sinon, annulez le trajet puis publiez-en un nouveau.',
+            style: TextStyle(color: Colors.black54, fontSize: 13)),
         const SizedBox(height: 8),
         field(_fromAddress, 'Adresse de départ (rue, quartier, repère)'),
         field(_toAddress, 'Adresse d’arrivée (rue, quartier, repère)'),

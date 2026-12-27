@@ -182,6 +182,15 @@ class ApiService {
       _map(await request('POST', '/bookings/$id/cancel',
           body: {'reason': reason}));
 
+  // --- Service client ---
+  static Future<void> sendSupportMessage(String message) async {
+    await request('POST', '/support/messages', body: {'message': message});
+  }
+
+  /// Échange avec le service client : mes messages et les réponses de l'équipe, du plus ancien au plus récent.
+  static Future<List<dynamic>> mySupportMessages() async =>
+      _list(await request('GET', '/support/messages/me', query: _bigPage));
+
   // --- Paiements ---
   /// [feePaymentMethod] (WAVE ou ORANGE_MONEY) : pour une réservation payée en espèces,
   /// moyen en ligne des frais de réservation (le prix du trajet se règle au conducteur).

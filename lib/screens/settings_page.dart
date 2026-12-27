@@ -98,10 +98,11 @@ class _SettingsPageState extends State<SettingsPage> {
             if (s.hasError) return Center(child: Text(errText(s.error!)));
             final u = s.data!;
             final phone = '${u['phone'] ?? ''}'.trim();
+            final email = realEmail(u['email']);
             return ListView(children: [
               _section('Compte'),
-              _info(Icons.email_outlined, 'E-mail', val(u['email']),
-                  verified: u['emailVerified'] == true),
+              _info(Icons.email_outlined, 'E-mail', email ?? 'Non renseigné',
+                  verified: email == null ? null : u['emailVerified'] == true),
               _info(Icons.phone_outlined, 'Téléphone',
                   phone.isEmpty ? 'Non renseigné' : formatSnPhone(phone),
                   verified: phone.isEmpty ? null : u['phoneVerified'] == true),

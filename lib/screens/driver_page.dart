@@ -117,14 +117,21 @@ class _DriverPageState extends State<DriverPage> {
           final trip = b['trip'] is Map
               ? Map<String, dynamic>.from(b['trip'] as Map)
               : <String, dynamic>{};
+          final payNote = bookingPaymentText(b, forDriver: true);
           return Card(
             child: ListTile(
               title: Text(
                   '${val(trip['departureCity'])} → ${val(trip['destinationCity'])}'),
-              subtitle: Text('Réf. ${val(b['bookingReference'])} · '
-                  '${val(b['numberOfSeats'])} place(s)\n'
-                  '${statusFr(b['status'])} · paiement ${statusFr(b['paymentStatus'])}'
-                  '${_hasPhone(b) ? '\nPassager : ${formatSnPhone('${b['passengerPhone']}')} (appuyer pour copier)' : ''}'),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Réf. ${val(b['bookingReference'])} · ${val(b['numberOfSeats'])} place(s)'),
+                Text(payNote == null
+                    ? '${statusFr(b['status'])} · paiement ${statusFr(b['paymentStatus'])}'
+                    : statusFr(b['status'])),
+                if (payNote != null)
+                  Text(payNote, style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (_hasPhone(b))
+                  Text('Passager : ${formatSnPhone('${b['passengerPhone']}')} (appuyer pour copier)'),
+              ]),
               isThreeLine: true,
               onTap: !_hasPhone(b)
                   ? null
@@ -132,7 +139,8 @@ class _DriverPageState extends State<DriverPage> {
                       await Clipboard.setData(ClipboardData(text: '${b['passengerPhone']}'));
                       if (mounted) showInfo(context, 'Numéro copié');
                     },
-              trailing: Text(money(b['totalAmount'])),
+              // Prix du trajet : les frais de réservation ne reviennent pas au conducteur.
+              trailing: Text(money(tripAmount(b))),
             ),
           );
         },

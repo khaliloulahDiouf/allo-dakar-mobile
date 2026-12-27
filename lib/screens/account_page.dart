@@ -5,6 +5,7 @@ import '../widgets/ui.dart';
 import 'become_driver_page.dart';
 import 'disputes_page.dart';
 import 'driver_page.dart';
+import 'help_page.dart';
 import 'login_page.dart';
 import 'notifications_page.dart';
 import 'payments_page.dart';
@@ -69,8 +70,8 @@ class _AccountTabState extends State<AccountTab> {
                     Text(name.isEmpty ? 'Mon compte' : name,
                         style: const TextStyle(
                             fontSize: 17, fontWeight: FontWeight.w800)),
-                    if (u['email'] != null)
-                      Text('${u['email']}',
+                    if (realEmail(u['email']) != null)
+                      Text('${realEmail(u['email'])}',
                           style: const TextStyle(color: Colors.black54)),
                     const SizedBox(height: 2),
                     const Text('Modifier mon profil',
@@ -107,6 +108,7 @@ class _AccountTabState extends State<AccountTab> {
           _tile(Icons.notifications, 'Notifications', const NotificationsPage()),
           _tile(Icons.gavel, 'Mes litiges', const DisputesPage()),
           _tile(Icons.flag, 'Mes signalements', const ReportsPage()),
+          _tile(Icons.support_agent, 'Aide et contact', const HelpPage()),
           _tile(Icons.settings, 'Paramètres', const SettingsPage()),
           const Divider(),
           ListTile(

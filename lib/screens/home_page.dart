@@ -87,6 +87,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _select(int i) {
+    // Connexion faite depuis un autre écran (ex. fiche d'un trajet) : on remet l'état à jour.
+    if (_signed != true) _refreshSigned();
     if (i == 1) {
       _announce();
       return;

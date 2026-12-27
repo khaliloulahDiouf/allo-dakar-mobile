@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/payment_choice_sheet.dart';
 import '../widgets/ui.dart';
+import 'bookings_page.dart';
 import 'driver_public_page.dart';
 import 'login_page.dart';
 import 'payments_page.dart';
@@ -75,13 +76,18 @@ class _TripPageState extends State<TripPage> {
             fee: fee));
   }
 
+  /// Vrai si l'utilisateur est connecté. Sinon ouvre la connexion et, une fois connecté,
+  /// revient sur cette fiche pour continuer (faux si l'utilisateur abandonne).
+  Future<bool> _ensureSignedIn() async {
+    if (await AuthService.signedIn) return true;
+    if (!mounted) return false;
+    final ok = await Navigator.push<bool>(context,
+        MaterialPageRoute(builder: (_) => const LoginPage(returnToCaller: true)));
+    return ok == true && mounted;
+  }
+
   Future<void> _book(Map<String, dynamic> t, num total) async {
-    if (!await AuthService.signedIn) {
-      if (!mounted) return;
-      Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const LoginPage()));
-      return;
-    }
+    if (!await _ensureSignedIn()) return;
     setState(() => _busy = true);
     try {
       final choice = await _askMethod(t, total);
@@ -91,7 +97,7 @@ class _TripPageState extends State<TripPage> {
       if (choice == _classicFlow) {
         showInfo(context, 'Réservation créée. Choisissez comment payer.');
       }
-      Navigator.push(
+      await Navigator.push(
           context,
           MaterialPageRoute(
               builder: (_) => PaymentsPage(
@@ -99,6 +105,11 @@ class _TripPageState extends State<TripPage> {
                   amount: booking['totalAmount'],
                   booking: booking,
                   autoMethod: choice == _classicFlow ? null : choice)));
+      if (!mounted) return;
+      // La réservation existe (payée ou à payer) : on affiche « Mes réservations » plutôt que de
+      // laisser « Réserver » actif sur cette fiche, ce qui permettrait de réserver deux fois.
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const BookingsPage()));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -107,12 +118,7 @@ class _TripPageState extends State<TripPage> {
   }
 
   Future<void> _report(Map<String, dynamic> t) async {
-    if (!await AuthService.signedIn) {
-      if (!mounted) return;
-      Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const LoginPage()));
-      return;
-    }
+    if (!await _ensureSignedIn()) return;
     if (!mounted) return;
     Navigator.push(
         context,

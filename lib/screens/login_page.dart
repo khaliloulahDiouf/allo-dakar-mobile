@@ -3,10 +3,12 @@ import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
 import 'home_page.dart';
-import 'dart:convert';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  /// Vrai quand la connexion est demandée depuis un autre écran (ex. « Réserver ») :
+  /// on y revient (résultat `true`) au lieu de repartir sur l'accueil.
+  final bool returnToCaller;
+  const LoginPage({super.key, this.returnToCaller = false});
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -24,19 +26,15 @@ class _LoginPageState extends State<LoginPage> {
       if (!await AuthService.login()) throw Exception('Connexion annulée');
       await ApiService.profile(); // crée le compte local au premier appel
       if (!mounted) return;
+      if (widget.returnToCaller) {
+        Navigator.pop(context, true);
+        return;
+      }
       Navigator.pushAndRemoveUntil(context,
           MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
     } catch (e) {
       // L'utilisateur a fermé la page Keycloak : ce n'est pas une erreur, on ne montre rien.
       if ('$e'.contains('UserCancelled')) return;
-      final t = await AuthService.validAccessToken();
-      if (t != null) {
-        final p = jsonDecode(utf8
-            .decode(base64Url.decode(base64Url.normalize(t.split('.')[1]))));
-        debugPrint(
-            'TOKEN sub=${p['sub']} scope=${p['scope']} azp=${p['azp']} cles=${(p as Map).keys.toList()}');
-      }
-      debugPrint('ERREUR CONNEXION : $e');
       if (mounted) setState(() => _error = errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);

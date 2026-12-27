@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
 import 'disputes_page.dart';
+import 'help_page.dart';
 import 'payments_page.dart';
 import 'report_page.dart';
 import 'review_page.dart';
@@ -37,18 +38,80 @@ class _BookingsPageState extends State<BookingsPage> {
     _list.currentState?.reload();
   }
 
-  Future<void> _cancel(String id, {bool paid = false}) async {
-    var message = 'Annuler cette réservation ?';
-    if (paid) {
+  /// Vrai si le départ est dans moins de [hours] h. Les heures des trajets sont celles du
+  /// Sénégal (UTC+0, sans changement d'heure) : le calcul ne dépend pas du fuseau du téléphone.
+  bool _tooLate(Map<String, dynamic> trip, int hours) {
+    final d = DateTime.tryParse('${trip['departureDate']}');
+    if (d == null) return false;
+    final hhmm = fmtTime(trip['departureTime']).split(':');
+    final h = hhmm.length == 2 ? int.tryParse(hhmm[0]) ?? 0 : 0;
+    final m = hhmm.length == 2 ? int.tryParse(hhmm[1]) ?? 0 : 0;
+    final departure = DateTime.utc(d.year, d.month, d.day, h, m);
+    return DateTime.now().toUtc().isAfter(departure.subtract(Duration(hours: hours)));
+  }
+
+  /// Message d'information (annulation impossible ici) avec accès direct au service client.
+  Future<void> _contactDialog(String message) async {
+    final contact = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false), child: const Text('Fermer')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Contacter le service client')),
+        ],
+      ),
+    );
+    if (contact == true && mounted) await _go(const HelpPage());
+  }
+
+  /// Annulation par le passager : le texte reprend exactement les règles du serveur
+  /// (BookingServiceImpl.doCancel) selon que la réservation est payée en ligne, en espèces ou pas payée.
+  Future<void> _cancel(Map<String, dynamic> b) async {
+    final id = '${b['id']}';
+    final trip = b['trip'] is Map
+        ? Map<String, dynamic>.from(b['trip'] as Map)
+        : <String, dynamic>{};
+    final pay = '${b['paymentStatus']}';
+    final String message;
+    if (pay == 'PROCESSING') {
+      await _contactDialog(
+          'Un paiement est en cours de traitement pour cette réservation. Attendez qu’il soit '
+          'confirmé avant d’annuler, ou contactez le service client.');
+      return;
+    } else if (pay != 'SUCCESS') {
+      message = 'Annuler cette réservation ?\n\nElle n’a pas été payée : rien ne vous sera débité.';
+    } else if (isCashBooking(b)) {
+      message = 'Annuler cette réservation ?\n\n'
+          'Les frais de réservation (${money(b['reservationFee'])}) payés dans l’appli ne sont pas '
+          'remboursés. Vous ne devez rien au conducteur.';
+    } else {
+      Map<String, dynamic>? p;
       try {
-        final p = await ApiService.pricing();
-        final fee = money(p['reservationFee']);
-        message = 'Annuler cette réservation ?\n\n'
-            'Vous serez remboursé de ${val(p['refundPercent'])} % du prix du trajet si vous '
-            'annulez au moins ${val(p['cancellationWindowHours'])} h avant le départ, '
-            'sinon rien n’est remboursé. Les frais de réservation ($fee) ne sont jamais remboursés.';
+        p = await ApiService.pricing();
       } catch (_) {
-        // sans la politique, on garde le message simple : le serveur applique la règle
+        // sans la politique, on garde un message général : le serveur applique la règle
+      }
+      if (!mounted) return;
+      final hours = int.tryParse('${p?['cancellationWindowHours']}');
+      final percent = num.tryParse('${p?['refundPercent']}');
+      if (hours != null && _tooLate(trip, hours)) {
+        await _contactDialog(
+            'Annulation impossible moins de $hours h avant le départ. '
+            'Pour une situation particulière, contactez le service client.');
+        return;
+      }
+      if (hours == null || percent == null) {
+        message = 'Annuler cette réservation ?\n\nLe remboursement éventuel dépend du délai '
+            'avant le départ. Les frais de réservation ne sont jamais remboursés.';
+      } else {
+        final refund = (tripAmount(b) * percent / 100).round();
+        message = 'Annuler cette réservation ?\n\n'
+            'Vous serez remboursé de ${money(refund)} ($percent % du prix du trajet). '
+            'Les frais de réservation (${money(b['reservationFee'])}) ne sont jamais remboursés.';
       }
     }
     if (!mounted || !await confirm(context, message)) return;
@@ -110,6 +173,7 @@ class _BookingsPageState extends State<BookingsPage> {
     final status = '${b['status']}';
     final pay = '${b['paymentStatus']}';
     final canPay = status == 'PENDING' && (pay == 'PENDING' || pay == 'FAILED');
+    final cashNote = bookingPaymentText(b, forDriver: false);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -124,10 +188,15 @@ class _BookingsPageState extends State<BookingsPage> {
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 4, children: [
             statusChip(status),
-            statusChip(pay, prefix: 'Paiement : '),
+            if (cashNote == null) statusChip(pay, prefix: 'Paiement : '),
           ]),
           const SizedBox(height: 6),
           Text('Places : ${val(b['numberOfSeats'])} · Total : ${money(b['totalAmount'])}'),
+          if (cashNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(cashNote, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
           _extra(b),
           Wrap(children: [
             if (canPay)
@@ -137,7 +206,7 @@ class _BookingsPageState extends State<BookingsPage> {
               ),
             if (status == 'PENDING' || status == 'CONFIRMED')
               TextButton(
-                  onPressed: () => _cancel(id, paid: pay == 'SUCCESS'),
+                  onPressed: () => _cancel(b),
                   child: const Text('Annuler la réservation')),
             if (status == 'COMPLETED' && trip['id'] != null && _reviewedTrips.contains('${trip['id']}'))
               const Padding(
@@ -172,6 +241,10 @@ class _BookingsPageState extends State<BookingsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Mes réservations'), actions: [
+          IconButton(
+              tooltip: 'Aide et contact',
+              onPressed: () => _go(const HelpPage()),
+              icon: const Icon(Icons.support_agent)),
           IconButton(
               onPressed: () => _list.currentState?.reload(),
               icon: const Icon(Icons.refresh)),
